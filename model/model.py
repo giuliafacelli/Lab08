@@ -26,6 +26,19 @@ class Model:
         :return: lista di tuple --> (nome dell'impianto, media), es. (Impianto A, 123)
         """
         # TODO
+        result = []
+
+        for impianto in self._impianti:
+            consumi = impianto.get_consumi()
+            consumi_mese = [consumo.kwh for consumo in consumi if consumo.data.month == mese]
+            if consumi_mese is not None:
+                media = sum(consumi_mese) / len(consumi_mese)
+                result.append((impianto.nome, media))
+            else:
+                media = 0
+                result.append((impianto.nome, media))
+        return result
+
 
     def get_sequenza_ottima(self, mese:int):
         """
@@ -47,6 +60,27 @@ class Model:
     def __ricorsione(self, sequenza_parziale, giorno, ultimo_impianto, costo_corrente, consumi_settimana):
         """ Implementa la ricorsione """
         # TODO
+        #condizione terminale
+        if len(sequenza_parziale) == 7:
+            if costo_corrente <= self.__costo_ottimo or self.__costo_ottimo == -1:
+                self.__costo_ottimo = costo_corrente
+                self.__sequenza_ottima = list(sequenza_parziale)
+            return
+
+        for impianto_id in consumi_settimana.keys():
+            #calcola parziale
+            costo = consumi_settimana[impianto_id][giorno - 1]
+            if ultimo_impianto is not None and ultimo_impianto != impianto_id:
+                costo += 5
+
+            sequenza_parziale.append(impianto_id)
+
+        #Nessun filtro necessario quindi chiamo direttamente la ricorsione per il livello successivo
+            self.__ricorsione(sequenza_parziale, giorno + 1, impianto_id, costo_corrente + costo, consumi_settimana)
+
+        #backtracking
+            sequenza_parziale.pop()
+
 
     def __get_consumi_prima_settimana_mese(self, mese: int):
         """
@@ -54,3 +88,13 @@ class Model:
         :return: un dizionario: {id_impianto: [kwh_giorno1, ..., kwh_giorno7]}
         """
         # TODO
+        consumi_settimana = {}
+
+        for impianto in self._impianti:
+            consumi = impianto.get_consumi()
+            consumi_mese = [consumo for consumo in consumi if consumo.data.month == mese]
+            consumi_mese.sort(key=lambda consumo: consumo.data.day)
+
+            consumi_settimana[impianto.id] = [c.kwh for c in consumi_mese[:7]]
+
+        return consumi_settimana
